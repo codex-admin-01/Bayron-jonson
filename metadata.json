@@ -1,0 +1,6 @@
+{
+  "name": "HisabKitab BD",
+  "description": "A beautiful minimal dark green + black fintech style expense manager for modern Bangladesh, featuring support for Bangla/English languages, multi-wallet accounts, pie-chart analytics, export to PDF/Excel, search/filters, PIN lock, and budget limits.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
