@@ -146,42 +146,6 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
         spend
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
-    init {
-        // Automatically check and load seed dummy data if sqlite is empty to ease testing
-        viewModelScope.launch {
-            allTransactions.first { it.isNotEmpty() || allTransactions.value.isEmpty() }
-            if (allTransactions.value.isEmpty()) {
-                loadDummyData()
-            }
-        }
-    }
-
-    // Seeding function details
-    fun loadDummyData() {
-        viewModelScope.launch {
-            val now = System.currentTimeMillis()
-            val dayMs = 24 * 60 * 60 * 1000L
-            
-            val dummy = listOf(
-                TransactionEntity(type = "INCOME", amount = 85000.0, category = "Savings", date = now - 5 * dayMs, wallet = "Bank", note = "Monthly Salary"),
-                TransactionEntity(type = "INCOME", amount = 12000.0, category = "Others", date = now - 3 * dayMs, wallet = "bKash", note = "Freelance Project payment"),
-                TransactionEntity(type = "EXPENSE", amount = 1150.0, category = "Food", date = now - 4 * dayMs, wallet = "bKash", note = "Dinner with family at Kacchi Bhai"),
-                TransactionEntity(type = "EXPENSE", amount = 500.0, category = "Internet", date = now - 3 * dayMs, wallet = "bKash", note = "Home Broadband bill"),
-                TransactionEntity(type = "EXPENSE", amount = 850.0, category = "Transport", date = now - 2 * dayMs, wallet = "Nagad", note = "Uber ride to Dhanmondi"),
-                TransactionEntity(type = "EXPENSE", amount = 1200.0, category = "Medicine", date = now - 2 * dayMs, wallet = "Cash", note = "Prescription healthcare items"),
-                TransactionEntity(type = "EXPENSE", amount = 6500.0, category = "Shopping", date = now - dayMs, wallet = "Bank", note = "New Nike Sneakers"),
-                TransactionEntity(type = "EXPENSE", amount = 15000.0, category = "Family", date = now - 12 * hourMs(), wallet = "Bank", note = "Monthly Rent contribution"),
-                TransactionEntity(type = "EXPENSE", amount = 3000.0, category = "Education", date = now - 2 * hourMs(), wallet = "Cash", note = "Semester books purchase")
-            )
-            
-            for (tx in dummy) {
-                repository.insert(tx)
-            }
-        }
-    }
-    
-    private fun hourMs() = 60 * 60 * 1000L
-
     // CRUD Transactions
     fun addTransaction(type: String, amount: Double, category: String, date: Long, wallet: String, note: String) {
         viewModelScope.launch {

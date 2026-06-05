@@ -56,6 +56,32 @@ import com.example.viewmodel.TransactionViewModel
 import java.text.SimpleDateFormat
 import java.util.*
 
+val LocalThemeIsDark = staticCompositionLocalOf { true }
+
+val DeepBlack: Color
+    @Composable
+    get() = if (LocalThemeIsDark.current) Color(0xFF0A0A0A) else Color(0xFFFAFAFA)
+
+val DarkGreenSurface: Color
+    @Composable
+    get() = if (LocalThemeIsDark.current) Color(0xFF141416) else Color.White
+
+val CardGreenBorder: Color
+    @Composable
+    get() = if (LocalThemeIsDark.current) Color(0xFF242427) else Color(0xFFE4E4E7)
+
+val TextWhite: Color
+    @Composable
+    get() = if (LocalThemeIsDark.current) Color(0xFFF4F4F4) else Color(0xFF18181B)
+
+val TextGray: Color
+    @Composable
+    get() = if (LocalThemeIsDark.current) Color(0xFF8E8E93) else Color(0xFF71717A)
+
+val TealGray: Color
+    @Composable
+    get() = if (LocalThemeIsDark.current) Color(0xFF1C1C1E) else Color(0xFFF4F4F5)
+
 @Composable
 fun HisabKitabApp(viewModel: TransactionViewModel) {
     val context = LocalContext.current
@@ -64,7 +90,10 @@ fun HisabKitabApp(viewModel: TransactionViewModel) {
     val activeLang by viewModel.language.collectAsStateWithLifecycle()
 
     HisabKitabTheme(darkTheme = isDarkMode) {
-        CompositionLocalProvider(LocalAppLanguage provides activeLang) {
+        CompositionLocalProvider(
+            LocalAppLanguage provides activeLang,
+            LocalThemeIsDark provides isDarkMode
+        ) {
             Surface(
                 modifier = Modifier.fillMaxSize(),
                 color = MaterialTheme.colorScheme.background
@@ -617,7 +646,7 @@ fun HomeScreen(
             }
         }
 
-        // Dummy Data Seeder Trigger
+        // Empty State Check
         if (recentTxs.isEmpty()) {
             item {
                 Column(
@@ -638,16 +667,6 @@ fun HomeScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextGray
                     )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Button(
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryEmerald, contentColor = DeepBlack),
-                        shape = RoundedCornerShape(12.dp),
-                        onClick = { viewModel.loadDummyData() }
-                    ) {
-                        Icon(imageVector = Icons.Rounded.Download, contentDescription = "Import arrow")
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(Translation.get("import_dummy", lang), fontWeight = FontWeight.Bold)
-                    }
                 }
             }
         } else {
@@ -1250,6 +1269,41 @@ fun SettingsScreen(viewModel: TransactionViewModel) {
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
 
+    val driveBackupLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val backupStr = viewModel.backupData()
+                context.contentResolver.openOutputStream(uri)?.use { outputStream ->
+                    outputStream.write(backupStr.toByteArray(Charsets.UTF_8))
+                }
+                Toast.makeText(context, "Backup saved successfully!", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, "Failed to write file: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    val driveRestoreLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.openInputStream(uri)?.use { inputStream ->
+                    val backupStr = inputStream.bufferedReader().use { it.readText() }
+                    if (viewModel.restoreData(backupStr)) {
+                        Toast.makeText(context, "Backup successfully restored!", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, "Invalid backup data content!", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } catch (e: Exception) {
+                Toast.makeText(context, "Failed to read file: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     var editLimit by remember { mutableStateOf(if (budgetLimit > 0.0) budgetLimit.toString() else "") }
     var editPin by remember { mutableStateOf(rawPinCode) }
     var restoreText by remember { mutableStateOf("") }
@@ -1630,6 +1684,45 @@ fun SettingsScreen(viewModel: TransactionViewModel) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(Translation.get("backup_restore", lang), color = AccentMint, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
                     Spacer(modifier = Modifier.height(8.dp))
+                    Text("Secure cloud-linked backups using Google Drive or internal storage.", fontSize = 11.sp, color = TextGray)
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                driveBackupLauncher.launch("hisabkitab_backup_${System.currentTimeMillis()}.json")
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryEmerald, contentColor = DeepBlack),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(imageVector = Icons.Rounded.CloudUpload, contentDescription = "Backup Drive", modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Drive Backup", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+
+                        Button(
+                            onClick = {
+                                driveRestoreLauncher.launch(arrayOf("application/json", "*/*"))
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = DeepForestGreen, contentColor = TextWhite),
+                            border = BorderStroke(1.dp, CardGreenBorder),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(imageVector = Icons.Rounded.CloudDownload, contentDescription = "Restore Drive", modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Drive Restore", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                    HorizontalDivider(color = CardGreenBorder, thickness = 1.dp)
+                    Spacer(modifier = Modifier.height(12.dp))
+
                     Text(Translation.get("backup_desc", lang), fontSize = 11.sp, color = TextGray)
                     Spacer(modifier = Modifier.height(8.dp))
                     Button(
@@ -1643,7 +1736,7 @@ fun SettingsScreen(viewModel: TransactionViewModel) {
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(imageVector = Icons.Rounded.ContentCopy, contentDescription = "Copy")
+                        Icon(imageVector = Icons.Rounded.ContentCopy, contentDescription = "Copy", modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Copy Backup String", fontWeight = FontWeight.Bold)
                     }
@@ -1993,7 +2086,7 @@ fun getCategoryColor(cat: String): Color {
         "medicine" -> ExpenseRed
         "family" -> Color(0xFF8B5CF6)
         "savings" -> Color(0xFF10B981)
-        else -> TextGray
+        else -> Color(0xFF8E8E93)
     }
 }
 
